@@ -1,12 +1,12 @@
 {
-  "name": "3D Widgets",
+  "name": "3D widgets",
   "description": "Turn any desktop widget into a sculpted 3D matte or crystal-glass slab with real raymarched depth, rounded beveled edges, floating shadow, specular sheen, and interactive cursor hover tilt.",
   "s_global_hover": "Hover 3D tilt on all widgets",
   "s_global_hover_desc": "Apply subtle interactive 3D cursor parallax even on widgets without a custom 3D preset.",
   "s_hover_strength": "Hover tilt strength",
   "s_hover_strength_desc": "Maximum extra 3D tilt angle when moving the cursor over a widget.",
 
-  "ed_title": "3D Widgets",
+  "ed_title": "3D widgets",
   "ed_presets": "Presets",
   "p_flat": "Flat",
   "p_float": "Float",
