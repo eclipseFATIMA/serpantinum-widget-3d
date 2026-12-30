@@ -52,10 +52,10 @@ Item {
         pitchVal = c.pitch;
         yawVal = c.yaw;
         rollVal = c.roll;
-        depthVal = c.depth > 0 ? c.depth : 14;
+        depthVal = c.enabled ? c.depth : 14;
         bevelVal = c.enabled ? c.bevel : 0.60;
-        sheenVal = c.sheen > 0 ? c.sheen : 0.45;
-        shadowVal = c.shadow > 0 ? c.shadow : 0.55;
+        sheenVal = c.enabled ? c.sheen : 0.45;
+        shadowVal = c.enabled ? c.shadow : 0.55;
         glassVal = c.glass === true;
         hoverVal = c.hover;
         _pushLive();
@@ -173,7 +173,7 @@ Item {
 
                     PluginText {
                         Layout.fillWidth: true
-                        text: overlay.tr("ed_title", "3D Widgets")
+                        text: overlay.tr("ed_title", "3D widgets")
                         textFormat: Text.PlainText
                         font.pixelSize: Math.round(Scaler.s(14))
                         font.bold: true
@@ -280,12 +280,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: -40; to: 40; stepSize: 1
-                                value: overlay.pitchVal
+                                Binding on value { value: overlay.pitchVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.pitchVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -314,12 +315,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: -40; to: 40; stepSize: 1
-                                value: overlay.yawVal
+                                Binding on value { value: overlay.yawVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.yawVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -348,12 +350,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: -25; to: 25; stepSize: 1
-                                value: overlay.rollVal
+                                Binding on value { value: overlay.rollVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.rollVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -422,12 +425,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: 0; to: 28; stepSize: 1
-                                value: overlay.depthVal
+                                Binding on value { value: overlay.depthVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.depthVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -456,12 +460,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: 0; to: 1; stepSize: 0.05
-                                value: overlay.bevelVal
+                                Binding on value { value: overlay.bevelVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.bevelVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -490,12 +495,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: 0; to: 1; stepSize: 0.05
-                                value: overlay.sheenVal
+                                Binding on value { value: overlay.sheenVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.sheenVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }
@@ -524,12 +530,13 @@ Item {
                             PluginSlider {
                                 Layout.fillWidth: true
                                 from: 0; to: 1; stepSize: 0.05
-                                value: overlay.shadowVal
+                                Binding on value { value: overlay.shadowVal }
                                 accentColor: ThemeBackend.blue
                                 onMoved: function(v) {
                                     overlay.enabledVal = true;
                                     overlay.shadowVal = v;
                                     overlay._pushLive();
+                                    if (!isDragging) overlay._commit();
                                 }
                                 onDragFinished: overlay._commit()
                             }

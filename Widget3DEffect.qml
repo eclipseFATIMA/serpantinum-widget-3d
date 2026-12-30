@@ -25,6 +25,30 @@ Item {
     readonly property bool sourceReady: applied && !!sourceNode && width > 2 && height > 2
     readonly property real dpr: Math.max(1.0, Math.min(3.0, Screen.devicePixelRatio || 1.0))
 
+    // Pause live offscreen captures when a fullscreen app covers this widget's screen
+    readonly property bool screenFullscreen: (!isEditorPreview && main && main.plugin && main.plugin.shell && owner && owner.screen)
+        ? !!main.plugin.shell.isFullscreen(owner.screen)
+        : false
+
+    // Known solid rounded-card / circular built-in widgets use the exact analytic SDF in glass3d.frag
+    // and never sample sdfTex — skip all silhouette/blur FBOs completely for them!
+    readonly property string widgetType: (owner && owner.wType !== undefined) ? String(owner.wType) : ""
+    readonly property string widgetVariant: (owner && owner.wVariant !== undefined) ? String(owner.wVariant) : ""
+    readonly property bool needsSdf: {
+        if (!shaderActive) return false;
+        var t = widgetType;
+        var v = widgetVariant;
+        if (t === "ram" || t === "cpu" || t === "temp" || t === "disk"
+            || t === "battery" || t === "weather" || t === "calendar"
+            || t === "notes" || t === "github" || t === "wellbeing"
+            || t === "uptime" || t === "timer" || t === "image"
+            || t === "video" || t === "snake" || t === "user") {
+            return false;
+        }
+        if (t === "music" && v !== "simpleLyrics") return false;
+        return true;
+    }
+
     // Interactive cursor hover parallax (desktop only, 0 idle CPU when not hovered)
     property real hoverPitch: 0.0
     property real hoverYaw: 0.0
@@ -93,10 +117,30 @@ Item {
         face.transform = (applied && fx.hasTransform) ? [frontMatrix] : [];
     }
 
+    function scheduleSdfRefresh() {
+        if (fx.needsSdf && fx.visible && !fx.screenFullscreen) {
+            sdfSettleTimer.restart();
+        }
+    }
+
     onAppliedChanged: syncFace()
     onHasTransformChanged: syncFace()
+    onNeedsSdfChanged: scheduleSdfRefresh()
+    onSourceNodeChanged: scheduleSdfRefresh()
+    onWidthChanged: scheduleSdfRefresh()
+    onHeightChanged: scheduleSdfRefresh()
+    onWidgetVariantChanged: scheduleSdfRefresh()
+    onScreenFullscreenChanged: {
+        if (!screenFullscreen && fx.shaderActive) {
+            faceTex.scheduleUpdate();
+            scheduleSdfRefresh();
+        }
+    }
 
-    Component.onCompleted: syncFace()
+    Component.onCompleted: {
+        syncFace();
+        scheduleSdfRefresh();
+    }
     Component.onDestruction: {
         if (face) face.transform = [];
         if (main) main.dropEffect(fx);
@@ -107,8 +151,29 @@ Item {
         matrix: fx.hasTransform ? fx.makeQtMatrix(0, 0, 0) : Qt.matrix4x4()
     }
 
+    // One-shot settle timer for freeform silhouette snapshot (never runs per-frame!)
+    Timer {
+        id: sdfSettleTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (fx.needsSdf && silSnap.sourceItem) silSnap.scheduleUpdate();
+        }
+    }
+
+    // Low-frequency silhouette refresh strictly for dynamic freeform text widgets (e.g. transparent clock/lyrics)
+    Timer {
+        id: freeformTickTimer
+        interval: 15000
+        repeat: true
+        running: fx.needsSdf && fx.visible && !fx.screenFullscreen && (fx.widgetType === "time" || fx.widgetType === "text" || fx.widgetVariant === "simpleLyrics")
+        onTriggered: {
+            if (silSnap.sourceItem) silSnap.scheduleUpdate();
+        }
+    }
+
     // 1. Live HiDPI capture of the UNTRANSFORMED widget content (face.item).
-    // hideSource hides only the raw visual pass while keeping all widget mouse clicks & scrolling active!
+    // Pauses completely while a fullscreen app covers the screen.
     ShaderEffectSource {
         id: faceTex
         width: fx.width
@@ -116,14 +181,27 @@ Item {
         sourceItem: fx.shaderActive ? fx.sourceNode : null
         textureSize: Qt.size(Math.max(1, Math.round(fx.width * fx.dpr)), Math.max(1, Math.round(fx.height * fx.dpr)))
         hideSource: fx.shaderActive
-        live: fx.shaderActive && fx.visible
+        live: fx.shaderActive && fx.visible && !fx.screenFullscreen
         smooth: true
         mipmap: false
         visible: false
     }
 
-    // 2. Uniform binary alpha silhouette -> Gaussian blurred into a smooth 2D SDF for ANY widget shape
-    // (works equally well on semi-transparent cards, circles, capsules, vinyl decks, and floating clock text!)
+    // 2. Non-live (one-shot cached!) silhouette snapshot for freeform transparent widgets only.
+    // Decoupled from live faceTex so animating cards/widgets NEVER re-run MultiEffect blur passes!
+    ShaderEffectSource {
+        id: silSnap
+        width: fx.width
+        height: fx.height
+        sourceItem: fx.needsSdf ? fx.sourceNode : null
+        textureSize: Qt.size(Math.max(1, Math.round(fx.width * 0.5)), Math.max(1, Math.round(fx.height * 0.5)))
+        hideSource: false
+        live: false
+        smooth: true
+        mipmap: false
+        visible: false
+    }
+
     Item {
         id: binarySil
         x: -fx.sdfPad
@@ -131,8 +209,9 @@ Item {
         width: fx.width + fx.sdfPad * 2
         height: fx.height + fx.sdfPad * 2
         visible: false
-        layer.enabled: fx.shaderActive
+        layer.enabled: fx.needsSdf
         layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(2, Math.round(width * 0.5)), Math.max(2, Math.round(height * 0.5)))
 
         Rectangle {
             id: whiteBox
@@ -142,7 +221,7 @@ Item {
             height: fx.height
             color: "#ffffff"
             visible: false
-            layer.enabled: fx.shaderActive
+            layer.enabled: fx.needsSdf
         }
 
         MultiEffect {
@@ -150,9 +229,9 @@ Item {
             y: fx.sdfPad
             width: fx.width
             height: fx.height
-            source: fx.shaderActive ? whiteBox : null
-            maskEnabled: fx.shaderActive
-            maskSource: fx.shaderActive ? faceTex : null
+            source: fx.needsSdf ? whiteBox : null
+            maskEnabled: fx.needsSdf
+            maskSource: fx.needsSdf ? silSnap : null
             maskThresholdMin: 0.04
             maskSpreadAtMin: 0.04
         }
@@ -165,19 +244,20 @@ Item {
         width: fx.width + fx.sdfPad * 2
         height: fx.height + fx.sdfPad * 2
         visible: false
-        layer.enabled: fx.shaderActive
+        layer.enabled: fx.needsSdf
         layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(2, Math.round(width * 0.5)), Math.max(2, Math.round(height * 0.5)))
 
         MultiEffect {
             anchors.fill: parent
-            source: fx.shaderActive ? binarySil : null
-            blurEnabled: fx.shaderActive
-            blurMax: 48
+            source: fx.needsSdf ? binarySil : null
+            blurEnabled: fx.needsSdf
+            blurMax: 32
             blur: 0.85
         }
     }
 
-    // 3. Single-pass raymarched 3D rounded liquid-glass shader (true 3D curved glass SDF + Snell refraction + Fresnel + soft shadow)
+    // 3. Single-pass raymarched 3D rounded matte/crystal-glass shader
     ShaderEffect {
         id: glassShader
         x: -fx.pad
@@ -187,8 +267,8 @@ Item {
         visible: fx.shaderActive
         enabled: false
 
-        property variant faceTex: fx.shaderActive ? faceTex : null
-        property variant sdfTex: fx.shaderActive ? sdfBlurred : null
+        property variant faceTex: faceTex
+        property variant sdfTex: fx.needsSdf ? sdfBlurred : faceTex
         property vector2d widgetSize: Qt.vector2d(fx.width, fx.height)
         property vector2d canvasSize: Qt.vector2d(width, height)
         property vector4d rotRow0: Qt.vector4d(fx.rotM[0], fx.rotM[1], fx.rotM[2], fx.effPersp)
@@ -203,7 +283,7 @@ Item {
     // Non-intrusive hover handler for interactive 3D tilt (never intercepts clicks or scroll)
     HoverHandler {
         id: hoverHandler
-        enabled: fx.applied && fx.cfg.hover && !fx.isEditorPreview
+        enabled: fx.applied && fx.cfg.hover && !fx.isEditorPreview && !fx.screenFullscreen
         onHoveredChanged: {
             if (!hovered) {
                 fx.hoverPitch = 0.0;

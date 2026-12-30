@@ -74,10 +74,10 @@ PluginMain {
         var map = {};
         var all = WidgetRegistry.pluginTypes;
         for (var key in all) {
-            if (!WidgetRegistry.isPluginType(key)) continue;
-            map[key] = Object.assign({}, all[key], {
-                additionalSettings: (all[key].additionalSettings || []).filter(function(x) { return x.mark !== mark; })
-            });
+            var kept = (all[key].additionalSettings || []).filter(function(x) { return x.mark !== mark; });
+            if (WidgetRegistry.isPluginType(key) || kept.length > 0) {
+                map[key] = Object.assign({}, all[key], { additionalSettings: kept });
+            }
         }
         setTypes(map);
     }
@@ -194,7 +194,7 @@ PluginMain {
         if (!ed || !ed.workspaceArea) return;
         if (editor !== ed) {
             editor = ed;
-            watchComp.createObject(root, { target: ed.workspaceArea });
+            watchComp.createObject(ed.workspaceArea, { target: ed.workspaceArea });
         }
         scan();
         if (ed.selectedProxy) ensureEffectForProxy(ed.selectedProxy);

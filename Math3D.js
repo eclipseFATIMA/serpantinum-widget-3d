@@ -17,6 +17,16 @@ function clamp(v, lo, hi) {
 
 function readConfig(props, globalHover) {
     var p = props || {};
+    if (p.w3dEnabled === false) {
+        return {
+            enabled: false,
+            pitch: 0, yaw: 0, roll: 0,
+            depth: 0, bevel: 0.0, perspective: 1050,
+            sheen: 0.0, shadow: 0.0,
+            glass: false,
+            hover: false
+        };
+    }
     var hasOwn = p.w3dEnabled === true || p.w3dGlass === true || Number(p.w3dPitch) || Number(p.w3dYaw) || Number(p.w3dRoll) || Number(p.w3dDepth) > 0;
     if (!hasOwn && !globalHover) {
         return {
