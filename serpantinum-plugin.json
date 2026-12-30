@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "eclipsefatima.widget-3d",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": ["eclipsefatima"],
+  "license": "MIT",
+  "tags": ["widgets", "3d", "extrusion", "perspective", "glass", "shadow", "hover", "parallax"],
+  "serpantinum": ">=2.8.2",
+  "api": 1,
+  "icon": "󰆧",
+  "i18n": "i18n",
+  "permissions": [],
+  "main": "Main.qml",
+  "contributes": {
+    "settings": [
+      {
+        "key": "globalHover3D",
+        "type": "switch",
+        "label": "@s_global_hover",
+        "description": "@s_global_hover_desc",
+        "default": false
+      },
+      {
+        "key": "hoverStrength",
+        "type": "number",
+        "label": "@s_hover_strength",
+        "description": "@s_hover_strength_desc",
+        "default": 12,
+        "min": 4,
+        "max": 24,
+        "step": 2,
+        "suffix": "°"
+      }
+    ]
+  }
+}
